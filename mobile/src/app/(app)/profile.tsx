@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { apiDevices, apiRevokeDevice } from '@/api/auth';
+import { apiDeleteAccount, apiDevices, apiRevokeDevice } from '@/api/auth';
 import { API_BASE_URL } from '@/api/client';
 import type { Device } from '@/api/types';
 import { Button } from '@/components/button';
@@ -17,16 +17,21 @@ import {
   Screen,
   SectionTitle,
 } from '@/components/layout';
+import { TextField } from '@/components/text-field';
+import { errorMessage } from '@/lib/errors';
 import { formatDateTime } from '@/lib/math';
 import { roleTones } from '@/lib/status';
 import { useAuth } from '@/providers/auth-provider';
 import { colors, radius, spacing } from '@/theme';
 
 export default function ProfileScreen() {
-  const { user, signOut } = useAuth();
+  const { user, signOut, clearSession } = useAuth();
   const queryClient = useQueryClient();
   const [revokeError, setRevokeError] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const devicesQuery = useQuery({
     queryKey: ['devices'],
@@ -44,6 +49,14 @@ export default function ProfileScreen() {
       }
     },
     onError: () => setRevokeError('Could not revoke that device. Try again.'),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: () => apiDeleteAccount(deletePassword),
+    onSuccess: async () => {
+      await clearSession();
+    },
+    onError: (error) => setDeleteError(errorMessage(error)),
   });
 
   const confirmRevoke = (device: Device) => {
@@ -180,6 +193,61 @@ export default function ProfileScreen() {
         message="Each login creates a 30-day personal access token scoped to your role. Revoking a token signs that device out without affecting the others."
       />
 
+      <SectionTitle>Danger zone</SectionTitle>
+
+      <Card>
+        <Text style={styles.dangerTitle}>Delete account</Text>
+        <Text style={styles.help}>
+          Permanently delete your login and sign out everywhere. Historical plans,
+          goals and sales stay in the system but are no longer linked to your
+          account. This cannot be undone.
+        </Text>
+
+        {deleteOpen ? (
+          <>
+            <TextField
+              label="Confirm your password"
+              placeholder="Current password"
+              secureTextEntry
+              autoComplete="current-password"
+              value={deletePassword}
+              onChangeText={(value) => {
+                setDeletePassword(value);
+                setDeleteError(null);
+              }}
+            />
+
+            {deleteError ? <InfoBanner tone="error" message={deleteError} /> : null}
+
+            <Button
+              title="Permanently delete account"
+              variant="danger"
+              icon="trash-outline"
+              loading={deleteMutation.isPending}
+              disabled={deletePassword.length === 0}
+              onPress={() => deleteMutation.mutate()}
+            />
+
+            <Button
+              title="Cancel"
+              variant="ghost"
+              onPress={() => {
+                setDeleteOpen(false);
+                setDeletePassword('');
+                setDeleteError(null);
+              }}
+            />
+          </>
+        ) : (
+          <Button
+            title="Delete my account"
+            variant="danger"
+            icon="trash-outline"
+            onPress={() => setDeleteOpen(true)}
+          />
+        )}
+      </Card>
+
       {__DEV__ ? (
         <Card>
           <SectionTitle>Demo environment</SectionTitle>
@@ -248,5 +316,6 @@ const styles = StyleSheet.create({
     padding: spacing.sm,
   },
   help: { fontSize: 11, color: colors.textMuted, lineHeight: 16 },
+  dangerTitle: { fontSize: 15, fontWeight: '800', color: colors.danger },
   pressed: { opacity: 0.7 },
 });

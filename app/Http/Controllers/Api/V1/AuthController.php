@@ -4,10 +4,14 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\UserResource;
+use App\Models\Rep;
 use App\Models\User;
+use App\Notifications\PasswordResetCode;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -60,6 +64,120 @@ class AuthController extends Controller
         ]);
 
         return $this->tokenResponse($user, $data['device_name'], 201);
+    }
+
+    /**
+     * Start a mobile password reset by emailing a 6-digit code.
+     *
+     * The response is deliberately identical whether or not the account
+     * exists, so this endpoint cannot be used to enumerate users.
+     */
+    public function forgotPassword(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'email' => ['required', 'string', 'email'],
+        ]);
+
+        $user = User::where('email', $data['email'])->first();
+
+        if ($user) {
+            $code = (string) random_int(100000, 999999);
+
+            DB::table('password_reset_tokens')->updateOrInsert(
+                ['email' => $user->email],
+                ['token' => Hash::make($code), 'created_at' => now()],
+            );
+
+            try {
+                $user->notify(new PasswordResetCode($code));
+            } catch (\Throwable $exception) {
+                // Never break the public flow when mail transport is down.
+                report($exception);
+            }
+        }
+
+        return response()->json([
+            'message' => 'If that email address is registered, a reset code has been sent.',
+        ]);
+    }
+
+    /**
+     * Complete a password reset with the emailed code.
+     *
+     * On success every existing token is revoked, so a stolen session cannot
+     * survive a password reset.
+     */
+    public function resetPassword(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'email' => ['required', 'string', 'email'],
+            'code' => ['required', 'string', 'digits:6'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        $record = DB::table('password_reset_tokens')
+            ->where('email', $data['email'])
+            ->first();
+
+        $expiresInMinutes = (int) config('auth.passwords.users.expire', 60);
+
+        $valid = $record !== null
+            && $record->created_at !== null
+            && Carbon::parse($record->created_at)->addMinutes($expiresInMinutes)->isFuture()
+            && Hash::check($data['code'], $record->token);
+
+        if (! $valid) {
+            throw ValidationException::withMessages([
+                'code' => ['This reset code is invalid or has expired. Request a new one.'],
+            ])->status(422);
+        }
+
+        $user = User::where('email', $data['email'])->firstOrFail();
+
+        $user->forceFill([
+            'password' => Hash::make($data['password']),
+        ])->save();
+
+        DB::table('password_reset_tokens')->where('email', $user->email)->delete();
+        $user->tokens()->delete();
+
+        return response()->json([
+            'message' => 'Your password has been reset. Sign in with your new password.',
+        ]);
+    }
+
+    /**
+     * Permanently delete the signed-in account.
+     *
+     * Historical business data is retained: the rep profile is unlinked
+     * (user_id = null) so its goals and sales stay intact, while the login,
+     * tokens, sessions and reset codes are removed.
+     */
+    public function destroyAccount(Request $request): Response
+    {
+        $data = $request->validate([
+            'password' => ['required', 'string'],
+        ]);
+
+        $user = $request->user();
+
+        if (! Hash::check($data['password'], $user->password)) {
+            throw ValidationException::withMessages([
+                'password' => ['The password is incorrect.'],
+            ])->status(422);
+        }
+
+        DB::transaction(function () use ($user) {
+            Rep::where('user_id', $user->id)->update(['user_id' => null]);
+
+            DB::table('password_reset_tokens')->where('email', $user->email)->delete();
+            DB::table('sessions')->where('user_id', $user->id)->delete();
+
+            $user->tokens()->delete();
+            $user->delete();
+        });
+
+        return response()->noContent();
     }
 
     public function me(Request $request): UserResource

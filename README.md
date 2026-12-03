@@ -24,6 +24,7 @@ editing with rebalancing, live sales entry and device/session management.
 - [Quick start](#quick-start)
 - [Demo accounts](#demo-accounts-development-only)
 - [API surface](#api-surface)
+- [Production deployment](#production-deployment)
 - [Tests and checks](#tests-and-checks)
 - [Readiness](#readiness)
 - [Security notes](#security-notes)
@@ -214,8 +215,11 @@ All routes are prefixed with `/api/v1`.
 | Method | Route | Purpose |
 | --- | --- | --- |
 | `POST` | `/auth/login`, `/auth/register` | Public, rate limited (5 attempts/minute/email+IP). Registration always creates a `company` account. |
+| `POST` | `/auth/forgot-password` | Email a 6-digit reset code. Always returns the same generic message (no account enumeration). |
+| `POST` | `/auth/reset-password` | Reset the password with `email`, `code`, `password`, `password_confirmation`. Revokes every existing token. |
 | `GET` | `/auth/me` | Current user |
 | `POST` | `/auth/logout` | Revoke the current token |
+| `DELETE` | `/auth/account` | Permanently delete the signed-in account (`password` confirmation). Rep profile is unlinked; historical goals/sales are retained. |
 | `GET` | `/devices` | List device sessions |
 | `DELETE` | `/devices/{tokenId}` | Revoke a device |
 | `GET` | `/marketing-plans` | Paginated list with `search` + `status` filters |
@@ -239,12 +243,45 @@ management is company/rep-scoped.
 
 ---
 
+## Production deployment
+
+The full runbook is in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). Short version:
+
+**Backend**
+
+1. Copy `.env.production.example` to `.env` and fill in the HTTPS `APP_URL`, database and SMTP
+   settings.
+2. Run `php artisan key:generate` — never reuse a key from the old repository history.
+3. `composer install --no-dev --optimize-autoloader`, `php artisan migrate --force`, then cache
+   config/routes/views.
+4. Run a supervised `queue:work` worker and the `schedule:run` cron entry.
+5. **Do not seed** in production: `DatabaseSeeder` creates demo accounts with public passwords.
+
+**Mobile**
+
+`mobile/app.json` now contains the store identifiers (`lk.gov.sedd.salesforecast`), `versionCode` 1,
+`buildNumber` "1" and the iOS encryption declaration. `mobile/eas.json` defines `development`,
+`preview` and `production` profiles.
+
+```bash
+cd mobile
+npx eas-cli@latest login
+npx eas-cli@latest init          # writes extra.eas.projectId into app.json
+npx eas-cli@latest build --profile production --platform android
+```
+
+Set `EXPO_PUBLIC_API_URL` as an EAS environment variable for each profile; without it a release
+build falls back to the placeholder API host. See the runbook for the exact commands and the
+post-deploy smoke tests.
+
+---
+
 ## Tests and checks
 
 Backend:
 
 ```bash
-php artisan test          # 78 tests, 533 assertions
+php artisan test          # 88 tests, 585 assertions
 vendor/bin/pint --test    # PHP formatting
 ```
 
@@ -259,10 +296,10 @@ npx expo-doctor           # dependency/config diagnostics
 
 Last recorded results in this workspace:
 
-- `php artisan test` — **78 passed, 533 assertions**
+- `php artisan test` — **88 passed, 585 assertions**
 - `npx tsc --noEmit` — clean
 - `npx expo lint` — clean
-- `npx expo-doctor` — **19/20** (unmaintained `@react-native-masked-view/masked-view`; missing metadata for `expo-modules-core`)
+- `npx expo-doctor` — **19/20** (6 SDK packages behind the patch/minor versions Expo expects; run `npx expo install --check`)
 - `npm audit --omit=dev` — 3 moderate vulnerabilities
 - Android and iOS JS exports succeed; **no APK/IPA or device run has been done**
 - **No mobile unit/E2E tests yet**
@@ -274,31 +311,33 @@ Last recorded results in this workspace:
 ### Working today
 
 - Sanctum bearer auth, token expiry handling, device session listing/revocation.
+- Password reset by emailed 6-digit code, and self-service account deletion from the Profile screen.
 - Marketing plans: create, edit, paginated/searchable list, detail, EDO review.
 - Goals: single-rep and company cascade, monthly grid, fixed-month locking, server rebalancing.
 - Sales entry/history for company managers and reps; goal progress updates.
 - Role-gated navigation and per-role home routes.
-- 78 backend feature tests; TypeScript and lint clean.
+- 88 backend feature tests; TypeScript and lint clean.
 
 ### Required before a public release
 
 **Store / build**
 
-- `ios.bundleIdentifier`, `android.package`, `versionCode`, `buildNumber`, EAS project ID.
-- `eas.json` with development / preview / production profiles (none exists yet).
-- A real device/TestFlight/internal-track run and an APK/IPA artifact.
+- Run `eas init` to attach an EAS project ID, then produce a real device/TestFlight/internal-track
+  build and an APK/AAB/IPA artifact.
+- Confirm the store identifiers (`lk.gov.sedd.salesforecast`) with SEDD **before** the first
+  submission; they are set in `mobile/app.json`.
 - Store listings, screenshots, privacy policy URL, support URL and the Play data-safety form.
 
 **Backend**
 
 - Hosted HTTPS API with MySQL/PostgreSQL; `APP_ENV=production`, `APP_DEBUG=false`.
-- Real mail transport, queue worker + scheduler, backups, monitoring and log retention.
+- Real mail transport (reset codes are emailed), queue worker + scheduler, backups, monitoring and
+  log retention. See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 - Rotate `APP_KEY` and purge the old `.env` from any previous repository history.
 
 **Accounts and security**
 
-- Password reset and email verification (neither exists yet).
-- **Account deletion** (required by Google Play and the App Store for account-creating apps).
+- Email verification (not implemented; reset and deletion are).
 - Profile/password editing.
 - Admin provisioning for officers and reps, plus rep ↔ company assignment. Today this is
   seeder-only, and companies cannot add reps.
@@ -324,6 +363,11 @@ Last recorded results in this workspace:
 - Mobile tokens are stored in `expo-secure-store` and sent as Sanctum bearer tokens.
 - Public login/register endpoints are rate limited; add broader API rate limits and monitoring
   before exposing the service publicly.
+- Password reset codes are 6 digits, stored hashed, expire after 60 minutes, are single-use, and
+  revoke every existing token when used. Reset requests always return the same generic response so
+  the endpoint cannot be used to discover registered emails.
+- Account deletion requires the current password and removes the login, tokens, sessions and reset
+  codes; the linked rep profile is unlinked so historical goals and sales are retained.
 
 ---
 
@@ -335,6 +379,7 @@ Last recorded results in this workspace:
 ├── bootstrap/            Framework bootstrap
 ├── config/               Laravel configuration
 ├── database/             Migrations, factories, seeders, SQLite database (not committed)
+├── docs/                 Deployment runbook
 ├── mobile/               Expo / React Native app
 │   ├── src/app/          Expo Router routes (auth, tabs, plans, goals, sales, profile)
 │   ├── src/api/          Typed API client and endpoint modules

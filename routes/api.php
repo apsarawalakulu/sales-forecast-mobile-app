@@ -15,10 +15,18 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     // Public, tightly rate limited (5 attempts / minute / email+IP).
     Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
     Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:login');
+    Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword'])
+        ->middleware('throttle:login')
+        ->name('auth.password.forgot');
+    Route::post('/auth/reset-password', [AuthController::class, 'resetPassword'])
+        ->middleware('throttle:login')
+        ->name('auth.password.reset');
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/auth/me', [AuthController::class, 'me'])->name('auth.me');
         Route::post('/auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
+        Route::delete('/auth/account', [AuthController::class, 'destroyAccount'])
+            ->name('auth.account.destroy');
 
         Route::get('/devices', [AuthController::class, 'devices'])->name('devices.index');
         Route::delete('/devices/{tokenId}', [AuthController::class, 'destroyDevice'])

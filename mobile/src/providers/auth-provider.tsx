@@ -38,6 +38,7 @@ type AuthContextValue = {
   signIn: (email: string, password: string, deviceName?: string) => Promise<AuthUser>;
   signUp: (input: SignUpInput) => Promise<AuthUser>;
   signOut: () => Promise<void>;
+  clearSession: () => Promise<void>;
   refreshUser: () => Promise<void>;
 };
 
@@ -148,13 +149,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [applySession],
   );
 
-  const signOut = useCallback(async () => {
-    try {
-      await apiLogout();
-    } catch {
-      // The local session is cleared even when the network call fails.
-    }
-
+  const clearSession = useCallback(async () => {
     await clearSessionStorage();
     primeToken(null);
     setUser(null);
@@ -163,6 +158,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     router.replace('/login');
   }, [queryClient]);
 
+  const signOut = useCallback(async () => {
+    try {
+      await apiLogout();
+    } catch {
+      // The local session is cleared even when the network call fails.
+    }
+
+    await clearSession();
+  }, [clearSession]);
+
   const refreshUser = useCallback(async () => {
     const me = await apiMe();
     setUser(me);
@@ -170,8 +175,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ status, user, signIn, signUp, signOut, refreshUser }),
-    [status, user, signIn, signUp, signOut, refreshUser],
+    () => ({ status, user, signIn, signUp, signOut, clearSession, refreshUser }),
+    [status, user, signIn, signUp, signOut, clearSession, refreshUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -111,7 +111,32 @@ provisioned by SEDD.
 4. **Rep** → My target shows only Nimal's goal and assigned company goals.
    **Log Sale** records for Nimal and refreshes the same caches.
 5. **Profile** (any role) lists the account's device tokens, marks the current
-   device, revokes sessions, and signs out.
+   device, revokes sessions, and signs out. It also has a **Danger zone** card that
+   permanently deletes the account after confirming the current password.
+
+## Password reset and account deletion
+
+- **Forgot password?** on the login screen emails a 6-digit code (requested from
+  `POST /api/v1/auth/forgot-password`). The reset screen accepts the code plus a new
+  password and revokes every existing session on success.
+- **Delete account** in the Profile tab calls `DELETE /api/v1/auth/account`. The login,
+  tokens, sessions and reset codes are removed; a linked rep profile is unlinked so
+  historical goals and sales remain.
+
+Both flows require the backend mail transport to work. In local development the default
+`MAIL_MAILER=log` writes the reset email to `storage/logs/laravel.log` instead of sending it.
+
+## Building
+
+```bash
+npx eas-cli@latest login
+npx eas-cli@latest init         # sets extra.eas.projectId in app.json
+npx eas-cli@latest build --profile preview --platform android
+```
+
+Store identifiers live in `app.json` (`lk.gov.sedd.salesforecast`); build profiles live in
+`eas.json`. Set `EXPO_PUBLIC_API_URL` per EAS environment so a release build does not fall
+back to the placeholder API host. See `../docs/DEPLOYMENT.md` for the full runbook.
 
 ## Commands
 
@@ -125,7 +150,7 @@ npx expo lint           # lint (ESLint + React Compiler rules)
 Backend contract tests:
 
 ```bash
-php artisan test         # 78 tests, 533 assertions
+php artisan test         # 88 tests, 585 assertions
 vendor/bin/pint --test   # PHP formatting
 ```
 

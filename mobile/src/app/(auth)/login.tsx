@@ -125,6 +125,14 @@ export default function LoginScreen() {
               textContentType="password"
             />
 
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push('/forgot-password')}
+              style={({ pressed }) => [styles.forgotRow, pressed && styles.pressed]}
+            >
+              <Text style={styles.link}>Forgot password?</Text>
+            </Pressable>
+
             {formError ? <InfoBanner tone="error" message={formError} /> : null}
 
             <Button
@@ -244,6 +252,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   cardTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
+  forgotRow: { alignSelf: 'flex-end', paddingVertical: 2 },
   linkRow: {
     flexDirection: 'row',
     justifyContent: 'center',
