@@ -24,6 +24,7 @@ editing with rebalancing, live sales entry and device/session management.
 
 - [What is in this repository](#what-is-in-this-repository)
 - [Current status](#current-status-verified-9-december-2026)
+- [Delivering the app to a reviewer or supervisor](#delivering-the-app-to-a-reviewer-or-supervisor)
 - [Roles and features](#roles-and-features)
 - [Tech stack](#tech-stack)
 - [Relationship to the legacy website](#relationship-to-the-legacy-website)
@@ -110,6 +111,85 @@ allow inbound TCP `8000` (API) and `8081` (Expo) on the active network profile.
 - `expo-doctor` reports 9 packages behind the SDK-recommended versions.
 - Pint reports formatting differences in 14 PHP files; they have not been auto-fixed.
 - Store identifiers (`lk.gov.sedd.salesforecast`) are candidates and still need SEDD confirmation.
+
+---
+
+## Delivering the app to a reviewer or supervisor
+
+This section covers handing the app to someone else — for example a supervisor who wants to
+**install it on an Android phone and use it**, without a store submission.
+
+### Read this first: the app is a client, not a standalone product
+
+The mobile app has **no data of its own**. Every screen calls the Laravel API. If the phone cannot
+reach a running API, the app installs fine but **login and every screen fail** with
+`Cannot reach the API`.
+
+The currently built Android preview APK is compiled against the LAN address
+`http://192.168.1.112:8000/api/v1` (`EXPO_PUBLIC_API_URL` baked in at build time). That address
+only exists on the developer's PC and Wi-Fi, so **that APK will not work on another device or
+network**. It installs, but it cannot log in.
+
+Therefore, "install on any Android device" requires two things:
+
+1. A **public HTTPS backend** (or a network the phone can reach), and
+2. An APK **rebuilt** with `EXPO_PUBLIC_API_URL` pointing at that backend.
+
+### Choose a delivery option
+
+| Option | Works where | Cost | Needs | Verdict |
+| --- | --- | --- | --- | --- |
+| **1. Cloud backend** | Any Android device, anywhere | Free/cheap tier | A host account (Render, Railway, Fly.io) and a database | **Recommended for a real handover** |
+| **2. Same-Wi-Fi only** | Only on the developer's PC + Wi-Fi | Free | The PC stays on; same network | Quick demo at a desk only |
+| **3. Temporary tunnel** | Anywhere, while the PC + tunnel run | Free | `cloudflared`/`ngrok` running on the PC | Temporary; URL changes on restart |
+
+**Option 1 — Cloud backend (recommended).**
+
+1. Deploy this Laravel app to a host that supports PHP (Render, Railway, Fly.io) with a managed
+   MySQL/PostgreSQL database and HTTPS. See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+2. Run `php artisan migrate --seed` once on the host to create the demo accounts.
+3. Build the APK with the public URL baked in:
+   ```bash
+   cd mobile
+   EXPO_PUBLIC_API_URL=https://<your-api-host>/api/v1 npx eas-cli build --platform android --profile preview
+   ```
+4. Send the supervisor the EAS build link / APK. It now works on any Android device, anywhere.
+
+**Option 2 — Same-Wi-Fi only (fastest, zero cost).**
+
+Rebuild the APK with the PC's current LAN IP, then install it only on a phone on the same Wi-Fi:
+```bash
+cd mobile
+EXPO_PUBLIC_API_URL=http://<PC-LAN-IP>:8000/api/v1 npx eas-cli build --platform android --profile preview
+```
+The PC must run `php artisan serve --host=0.0.0.0 --port=8000`, and Windows Firewall must allow
+inbound TCP `8000`. This is **not** a real handover — it breaks as soon as the PC sleeps or the
+IP changes.
+
+**Option 3 — Temporary public tunnel.**
+
+Expose the local API with `cloudflared tunnel --url http://localhost:8000` (or `ngrok http 8000`),
+then rebuild the APK with the tunnel URL. Works off-network, but only while the PC and tunnel are
+running, and free tunnel URLs change on each restart.
+
+### Before you hand over — checklist
+
+- [ ] Decide the backend option above (cloud, same-Wi-Fi, or tunnel).
+- [ ] Confirm the supervisor's device is **Android** (an APK cannot be installed on an iPhone).
+- [ ] Rebuild the APK with the correct `EXPO_PUBLIC_API_URL`; the old LAN-bound APK is stale.
+- [ ] Install it on a real Android phone and log in with a demo account before sending it.
+- [ ] Send the APK/build link, the demo credentials, and this README.
+- [ ] Tell the supervisor the app is a demo/MVP (see [Readiness](#readiness)); it is not
+      production software.
+
+### Demo credentials for the handover
+
+See [Demo accounts](#demo-accounts-development-only). These are public by design and must be
+removed before any real deployment.
+
+> **No App Store or Play Store publishing is required for this handover.** An internal EAS build
+> (the `preview` profile, an installable APK) is enough. Store submission is only needed for a
+> public listing.
 
 ---
 

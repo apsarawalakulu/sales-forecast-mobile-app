@@ -136,6 +136,25 @@ provisioned by SEDD.
 Both flows require the backend mail transport to work. In local development the default
 `MAIL_MAILER=log` writes the reset email to `storage/logs/laravel.log` instead of sending it.
 
+## Delivering an APK to someone else
+
+The app is a client with no data of its own: it must reach a running Laravel API. The existing
+preview APK is hard-wired to the LAN address `http://192.168.1.112:8000/api/v1`, so it **installs
+on another phone but cannot log in** off that network.
+
+To hand the app to a supervisor on an Android device, rebuild the APK with a URL the phone can
+reach, then install it:
+
+```bash
+# Public HTTPS backend (recommended)
+EXPO_PUBLIC_API_URL=https://<your-api-host>/api/v1 npx eas-cli build --platform android --profile preview
+```
+
+Same-Wi-Fi demos only: use `http://<PC-LAN-IP>:8000/api/v1` and keep `php artisan serve
+--host=0.0.0.0 --port=8000` running. An APK cannot be installed on an iPhone. See the
+[root README](../README.md#delivering-the-app-to-a-reviewer-or-supervisor) for all options and a
+handover checklist.
+
 ## Building
 
 The EAS project is already linked as `@apsarawalakulu/sedd-sales-forecast`.
