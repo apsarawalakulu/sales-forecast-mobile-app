@@ -10,6 +10,11 @@ full demo lifecycle for the three roles:
 | `company` | Browse plans read-only, create company and single-rep goals, cascade product targets to reps, edit monthly targets with fixed months and rebalancing, record sales on behalf of a rep. |
 | `rep` | See their own annual target and 12-month grid (read-only), log live sales, review their own sales history and revoke devices. |
 
+> **Status (9 December 2026):** working demo/MVP. Verified on an iPhone 13 Pro through Expo Go.
+> An Android preview APK was built but not device-tested; there is no standalone iOS build or store
+> submission. See the [root README](../README.md#current-status-verified-9-december-2026) for the
+> full status report.
+
 ## Prerequisites
 
 - PHP 8.3+ and Composer (Laravel 12)
@@ -44,11 +49,17 @@ curl -X POST http://localhost:8000/api/v1/auth/login \
 ```bash
 cd mobile
 npm install
-npx expo start
+npx expo start --lan
 ```
 
-Then scan the QR code with Expo Go (Android) or the Camera app (iOS), or press
-`a`/`i` for an emulator.
+**iPhone:** install Expo Go from the App Store, keep the phone and PC on the same Wi-Fi, then
+open Expo Go → **Enter URL manually** → `exp://<PC-LAN-IP>:8081`, or scan the QR code with the
+Camera app.
+
+**Android:** scan the QR code with Expo Go, or press `a` for an emulator.
+
+> An APK is Android-only and cannot be installed on an iPhone. A standalone iOS app needs an Apple
+> Developer Program account and a TestFlight/ad-hoc build.
 
 ### API URL resolution
 
@@ -128,30 +139,38 @@ Both flows require the backend mail transport to work. In local development the 
 
 ## Building
 
+The EAS project is already linked as `@apsarawalakulu/sedd-sales-forecast`.
+
 ```bash
-npx eas-cli@latest login
-npx eas-cli@latest init         # sets extra.eas.projectId in app.json
-npx eas-cli@latest build --profile preview --platform android
+npx eas-cli login
+npx eas-cli build --profile preview --platform android    # installable APK
+npx eas-cli build --profile production --platform android # store AAB
+npx eas-cli build --profile production --platform ios     # requires Apple credentials
 ```
 
 Store identifiers live in `app.json` (`lk.gov.sedd.salesforecast`); build profiles live in
-`eas.json`. Set `EXPO_PUBLIC_API_URL` per EAS environment so a release build does not fall
-back to the placeholder API host. See `../docs/DEPLOYMENT.md` for the full runbook.
+`eas.json`. `app.config.js` enables cleartext HTTP only for the `preview` profile.
+Set `EXPO_PUBLIC_API_URL` per EAS environment so a release build does not fall back to
+the placeholder API host. See `../docs/DEPLOYMENT.md` for the full runbook.
+
+Current artifacts: an Android preview APK was built on 3 December 2026 (98.59 MB) and has
+not been installed on a device. No iOS IPA or production AAB has been built.
 
 ## Commands
 
 ```bash
 cd mobile
-npx expo start          # dev server
-npx tsc --noEmit        # typecheck
-npx expo lint           # lint (ESLint + React Compiler rules)
+npx expo start           # dev server
+npx tsc --noEmit         # typecheck
+npx expo lint            # lint (ESLint + React Compiler rules)
+npx expo-doctor          # 19/20 as of 9 Dec 2026 (9 packages behind)
 ```
 
 Backend contract tests:
 
 ```bash
 php artisan test         # 88 tests, 585 assertions
-vendor/bin/pint --test   # PHP formatting
+vendor/bin/pint --test   # currently reports style diffs in 14 files
 ```
 
 ## Structure

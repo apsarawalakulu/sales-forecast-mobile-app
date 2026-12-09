@@ -9,15 +9,21 @@ End-to-end sales-forecast system for the Small Enterprise Development Division (
 The app covers marketing plans, EDO review/approval, company and rep sales goals, monthly target
 editing with rebalancing, live sales entry and device/session management.
 
-> **Status: working demo / MVP.** The API and the mobile app run end-to-end against seeded data,
-> but this repository is **not production-ready and not publishable to the app stores yet**.
-> See [Readiness](#readiness) for the concrete gaps.
+> **Status: working demo / MVP — last verified 9 December 2026.**
+> The API and the mobile app run end-to-end against seeded data. The app has been opened and
+> logged into on an iPhone 13 Pro through **Expo Go**, and the web UI runs in Safari and desktop
+> browsers. An **Android preview APK** has been built, but it is Android-only and has not been
+> installed on a physical Android device. This repository is **not production-ready and not
+> publishable to the app stores yet**. See
+> [Current status](#current-status-verified-9-december-2026) for the evidence and
+> [Readiness](#readiness) for the remaining gaps.
 
 ---
 
 ## Contents
 
 - [What is in this repository](#what-is-in-this-repository)
+- [Current status](#current-status-verified-9-december-2026)
 - [Roles and features](#roles-and-features)
 - [Tech stack](#tech-stack)
 - [Relationship to the legacy website](#relationship-to-the-legacy-website)
@@ -45,6 +51,65 @@ editing with rebalancing, live sales entry and device/session management.
 
 The web UI and the mobile app share the same database and API, but the mobile client is a separate
 native implementation — it is **not** a WebView wrapper.
+
+---
+
+## Current status (verified 9 December 2026)
+
+### What works
+
+| Area | Status | Notes |
+| --- | --- | --- |
+| Laravel API | Working | Sanctum auth, plans, goals, sales, devices, password reset and account deletion. |
+| Mobile app on iPhone | Working via Expo Go | Opened and logged in on an iPhone 13 Pro. Requires the PC to run Laravel and Expo on the same Wi-Fi. |
+| Mobile app on Android | Not device-tested | A preview APK was built, but it has not been installed or run on a physical Android device. |
+| Web app | Working | Safari and desktop browsers. The custom web shell uses `100dvh` so the tab bar stays above iOS Safari's bottom toolbar. |
+| Android preview APK | Built | EAS build `dd5fe346-eb96-4280-94d4-ea12098b5971`, **98.59 MB**, built 3 December 2026. Android-only; not usable on an iPhone. |
+| Standalone iOS app (IPA/TestFlight) | Not built | Needs an Apple Developer Program account and a registered device or TestFlight review. |
+| Production backend | Not deployed | The current demo API runs locally on the PC over HTTP. |
+| App Store / Play Store | Not submitted | No store listing, screenshots, privacy policy URL or production signing yet. |
+
+### Verification evidence
+
+| Check | Result |
+| --- | --- |
+| `php artisan test` | **88 passed, 585 assertions** (9 December 2026) |
+| `npx tsc --noEmit` | Clean |
+| `npx expo lint` | Clean |
+| `npx expo-doctor` | **19/20** — 9 packages are behind the patch/minor versions Expo expects |
+| `npm audit --omit=dev` | **0 vulnerabilities** |
+| `vendor/bin/pint --test` | **Fails** — style diffs in 14 files (not auto-fixed) |
+| Web production export | Succeeds; emits the custom `mobile/public/index.html` with `100dvh` and `viewport-fit=cover` |
+| Android preview APK | Built successfully; not installed or tested on a device |
+| iOS standalone build | Not built |
+| Physical device run | iPhone 13 Pro via Expo Go only; no standalone app installed |
+
+### Current demo environment
+
+| Component | Address / command |
+| --- | --- |
+| Laravel API | `php artisan serve --host=0.0.0.0 --port=8000` |
+| Expo / Metro | `cd mobile && npx expo start --lan --port=8081` |
+| iPhone | Expo Go → `exp://<PC-LAN-IP>:8081` |
+| API base URL | `http://<PC-LAN-IP>:8000/api/v1` |
+| Current test LAN IP | `192.168.1.112` (private address; replace it if the PC's IP changes) |
+
+The current Android preview APK is compiled against `http://192.168.1.112:8000/api/v1`. The URL is
+baked in at build time, so **rebuild the APK if the PC's LAN IP changes**. Windows Firewall must
+allow inbound TCP `8000` (API) and `8081` (Expo) on the active network profile.
+
+### Known limitations
+
+- The demo needs the PC awake and both servers running; there is no public or cloud deployment.
+- No offline mode. Field use with poor connectivity is not handled yet.
+- No standalone iOS build, TestFlight build or App Store submission.
+- The Android preview APK is untested on a physical Android device and is not a Play Store build.
+- Demo accounts and passwords are public by design; never seed them in production.
+- No email verification, profile/password editing, or admin UI for provisioning officers/reps.
+- No mobile unit or E2E tests yet.
+- `expo-doctor` reports 9 packages behind the SDK-recommended versions.
+- Pint reports formatting differences in 14 PHP files; they have not been auto-fixed.
+- Store identifiers (`lk.gov.sedd.salesforecast`) are candidates and still need SEDD confirmation.
 
 ---
 
@@ -147,10 +212,34 @@ curl -X POST http://localhost:8000/api/v1/auth/login \
 ```bash
 cd mobile
 npm install
-npx expo start
+npx expo start --lan
 ```
 
-Scan the QR code with Expo Go (Android) or the Camera app (iOS), or press `a` / `i` for an emulator.
+The command prints a QR code and a LAN URL. Keep the phone and the PC on the same Wi-Fi.
+
+**iPhone (the current demo path):**
+
+1. Install **Expo Go** from the App Store.
+2. Open Expo Go and choose **Enter URL manually**.
+3. Enter `exp://<PC-LAN-IP>:8081` (the URL Expo prints), or scan the QR code with the Camera app.
+4. Log in with a [demo account](#demo-accounts-development-only).
+
+**Android:** scan the QR code with Expo Go, or press `a` for an emulator. An APK is not required for
+development.
+
+**Android preview APK (optional):**
+
+```bash
+cd mobile
+npx eas-cli build --platform android --profile preview
+```
+
+The `preview` profile produces an installable APK. Set `EXPO_PUBLIC_API_URL` in the EAS `preview`
+environment first. `mobile/app.config.js` enables cleartext HTTP **only for preview builds** so the
+APK can reach a Laravel server on the LAN; production builds keep cleartext disabled.
+
+> **iPhone note:** an APK cannot be installed on an iPhone. A standalone iOS app needs an Apple
+> Developer Program account and an EAS/TestFlight or ad-hoc build.
 
 **API URL resolution** (`mobile/src/api/client.ts`):
 
@@ -258,20 +347,26 @@ The full runbook is in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). Short version
 
 **Mobile**
 
-`mobile/app.json` now contains the store identifiers (`lk.gov.sedd.salesforecast`), `versionCode` 1,
-`buildNumber` "1" and the iOS encryption declaration. `mobile/eas.json` defines `development`,
-`preview` and `production` profiles.
+`mobile/app.json` contains the candidate store identifiers (`lk.gov.sedd.salesforecast`), `versionCode`
+1, `buildNumber` "1", the iOS encryption declaration, and the linked EAS project
+`@apsarawalakulu/sedd-sales-forecast`. `mobile/eas.json` defines `development`, `preview` and
+`production` profiles; `preview` builds an APK, `production` builds the store artifact.
 
 ```bash
 cd mobile
-npx eas-cli@latest login
-npx eas-cli@latest init          # writes extra.eas.projectId into app.json
-npx eas-cli@latest build --profile production --platform android
+npx eas-cli login
+npx eas-cli build --platform android --profile production
+npx eas-cli build --platform ios --profile production   # requires Apple credentials
 ```
 
 Set `EXPO_PUBLIC_API_URL` as an EAS environment variable for each profile; without it a release
-build falls back to the placeholder API host. See the runbook for the exact commands and the
-post-deploy smoke tests.
+build falls back to the placeholder API host. The `preview` environment currently points at the
+PC's LAN API for local testing; production must point at the real HTTPS API. iOS builds additionally
+require an Apple Developer Program account, signing credentials and a registered device or
+TestFlight setup.
+
+Current distribution state: **Android preview APK built**; **no production AAB**, **no iOS IPA**, and
+**no store submission** yet.
 
 ---
 
@@ -293,14 +388,18 @@ npx expo lint             # ESLint + React Compiler rules
 npx expo-doctor           # dependency/config diagnostics
 ```
 
-Last recorded results in this workspace:
+Last recorded results in this workspace (9 December 2026 unless noted):
 
 - `php artisan test` — **88 passed, 585 assertions**
 - `npx tsc --noEmit` — clean
 - `npx expo lint` — clean
-- `npx expo-doctor` — **19/20** (6 SDK packages behind the patch/minor versions Expo expects; run `npx expo install --check`)
-- `npm audit --omit=dev` — 3 moderate vulnerabilities
-- Android and iOS JS exports succeed; **no APK/IPA or device run has been done**
+- `npx expo-doctor` — **19/20** (9 SDK packages behind the patch/minor versions Expo expects; run `npx expo install --check`)
+- `npm audit --omit=dev` — **0 vulnerabilities**
+- `vendor/bin/pint --test` — **fails** (style diffs in 14 files; not auto-fixed)
+- Web production export — succeeds (3 December 2026)
+- Android preview APK — built, **98.59 MB** (3 December 2026); not installed or tested on a device
+- iOS standalone build — not built
+- Physical device run — iPhone 13 Pro via Expo Go; no standalone app installed
 - **No mobile unit/E2E tests yet**
 
 ---
@@ -316,16 +415,24 @@ Last recorded results in this workspace:
 - Sales entry/history for company managers and reps; goal progress updates.
 - Role-gated navigation and per-role home routes.
 - 88 backend feature tests; TypeScript and lint clean.
+- EAS project linked (`@apsarawalakulu/sedd-sales-forecast`) and an Android preview APK built.
+- App opened and logged into on an iPhone 13 Pro through Expo Go.
+- Web UI works in Safari; the custom web shell keeps the tab bar above iOS Safari's toolbar.
+- Demo-login shortcuts removed from the login screen; accounts are documented in this README.
 
 ### Required before a public release
 
 **Store / build**
 
-- Run `eas init` to attach an EAS project ID, then produce a real device/TestFlight/internal-track
-  build and an APK/AAB/IPA artifact.
+- Build and test a standalone **iOS** app (TestFlight or ad-hoc IPA). This needs an Apple Developer
+  Program account, signing credentials and a registered iPhone.
+- Build a production **Android AAB**, install it on a physical Android device, and use Play internal
+  testing before a store release.
 - Confirm the store identifiers (`lk.gov.sedd.salesforecast`) with SEDD **before** the first
   submission; they are set in `mobile/app.json`.
 - Store listings, screenshots, privacy policy URL, support URL and the Play data-safety form.
+- Rebuild the Android preview APK if the PC's LAN IP changes; the current artifact has the LAN API
+  URL baked in.
 
 **Backend**
 
@@ -333,6 +440,7 @@ Last recorded results in this workspace:
 - Real mail transport (reset codes are emailed), queue worker + scheduler, backups, monitoring and
   log retention. See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 - Rotate `APP_KEY` and purge the old `.env` from any previous repository history.
+- Host the web UI behind the same production domain and TLS.
 
 **Accounts and security**
 
@@ -349,6 +457,8 @@ Last recorded results in this workspace:
 - Offline handling or an explicit online-only policy (field sales often has poor connectivity).
 - Accessibility review and, for the Sri Lankan context, Sinhala/Tamil localisation.
 - Data migration/import plan if existing website data must move into this API.
+- Fix the 14 PHP files reported by `vendor/bin/pint --test` and update the 9 Expo packages flagged
+  by `npx expo-doctor`.
 
 ---
 
@@ -360,6 +470,11 @@ Last recorded results in this workspace:
   real deployment (`php artisan key:generate`).
 - Demo credentials in `AdminUserSeeder` are public by design. Do not run that seeder in production.
 - Mobile tokens are stored in `expo-secure-store` and sent as Sanctum bearer tokens.
+- The Android **preview** build allows cleartext HTTP only through `mobile/app.config.js` so it can
+  reach the LAN demo API. Production builds keep Android's default (cleartext disabled). Never use
+  the preview profile for public distribution.
+- `EXPO_PUBLIC_API_URL` is embedded in the client bundle. It is configuration, not a secret — never
+  put API keys or credentials in it.
 - Public login/register endpoints are rate limited; add broader API rate limits and monitoring
   before exposing the service publicly.
 - Password reset codes are 6 digits, stored hashed, expire after 60 minutes, are single-use, and
@@ -380,6 +495,9 @@ Last recorded results in this workspace:
 ├── database/             Migrations, factories, seeders, SQLite database (not committed)
 ├── docs/                 Deployment runbook
 ├── mobile/               Expo / React Native app
+│   ├── app.config.js     Preview-only Android cleartext configuration
+│   ├── eas.json          EAS build profiles (development / preview / production)
+│   ├── public/index.html Custom web shell (100dvh, viewport-fit=cover)
 │   ├── src/app/          Expo Router routes (auth, tabs, plans, goals, sales, profile)
 │   ├── src/api/          Typed API client and endpoint modules
 │   ├── src/components/   Shared UI (Screen, Card, fields, badges, KPI cards)
