@@ -247,7 +247,7 @@ APK can reach a Laravel server on the LAN; production builds keep cleartext disa
 2. In development: the LAN host Expo Go is already using, port `8000`, with `/api/v1` appended.
 3. Android emulator `http://10.0.2.2:8000/api/v1`, otherwise `http://localhost:8000/api/v1`.
 
-The login screen shows the resolved URL in development. To force a host:
+The resolved URL is not shown in the UI. To force a host:
 
 ```powershell
 # PowerShell

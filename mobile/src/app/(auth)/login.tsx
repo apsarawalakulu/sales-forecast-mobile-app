@@ -15,7 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { z } from 'zod';
 
-import { ApiError, API_BASE_URL } from '@/api/client';
+import { ApiError } from '@/api/client';
 import { Button } from '@/components/button';
 import { InfoBanner } from '@/components/layout';
 import { FormField } from '@/components/text-field';
@@ -130,12 +130,6 @@ export default function LoginScreen() {
               <Text style={styles.link}>Create an account</Text>
             </Pressable>
           </View>
-
-          {__DEV__ ? (
-            <Text style={styles.apiHint} selectable>
-              API: {API_BASE_URL}
-            </Text>
-          ) : null}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -188,10 +182,5 @@ const styles = StyleSheet.create({
   },
   linkMuted: { fontSize: 13, color: colors.textMuted },
   link: { fontSize: 13, fontWeight: '800', color: colors.primaryDark },
-  apiHint: {
-    textAlign: 'center',
-    fontSize: 10,
-    color: colors.textFaint,
-  },
   pressed: { opacity: 0.7 },
 });

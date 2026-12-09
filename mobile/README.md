@@ -71,8 +71,7 @@ The client resolves the API base URL in this order:
 3. Android emulator `http://10.0.2.2:8000/api/v1`, otherwise
    `http://localhost:8000/api/v1`.
 
-The login screen shows the resolved URL at the bottom in development. To force a
-host:
+The resolved URL is not shown in the UI. To force a host:
 
 ```powershell
 # PowerShell
@@ -191,8 +190,8 @@ tests are the executable contract for the mobile client.
 ## Troubleshooting
 
 - **"Cannot reach the API"** — Laravel is not running on `0.0.0.0:8000`, the phone
-  is on another network, or the firewall blocks port 8000. Check the URL printed at
-  the bottom of the login screen and override it with `EXPO_PUBLIC_API_URL`.
+  is on another network, or the firewall blocks port 8000. Override the host with
+  `EXPO_PUBLIC_API_URL` and restart Expo.
 - **Session expired** — the client clears the token and returns to the login screen
   automatically on any `401`.
 - **`422` on monthly save** — the fixed months alone exceed the annual goal. Unlock
