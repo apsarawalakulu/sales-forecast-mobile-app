@@ -17,10 +17,8 @@ import { z } from 'zod';
 
 import { ApiError, API_BASE_URL } from '@/api/client';
 import { Button } from '@/components/button';
-import { Badge } from '@/components/data';
 import { InfoBanner } from '@/components/layout';
 import { FormField } from '@/components/text-field';
-import { DEMO_ACCOUNTS, type DemoAccount } from '@/lib/constants';
 import { errorMessage } from '@/lib/errors';
 import { homeRoute } from '@/lib/roles';
 import { useAuth } from '@/providers/auth-provider';
@@ -36,7 +34,6 @@ type LoginValues = z.infer<typeof loginSchema>;
 export default function LoginScreen() {
   const { signIn } = useAuth();
   const [formError, setFormError] = useState<string | null>(null);
-  const [demoBusy, setDemoBusy] = useState<string | null>(null);
 
   const {
     control,
@@ -62,24 +59,6 @@ export default function LoginScreen() {
       }
     }
   });
-
-  const runDemoLogin = async (account: DemoAccount) => {
-    setFormError(null);
-    setDemoBusy(account.role);
-
-    try {
-      const user = await signIn(
-        account.email,
-        account.password,
-        `Expo demo (${account.role})`,
-      );
-      router.replace(homeRoute(user.role));
-    } catch (error) {
-      setFormError(errorMessage(error));
-    } finally {
-      setDemoBusy(null);
-    }
-  };
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
@@ -153,59 +132,6 @@ export default function LoginScreen() {
           </View>
 
           {__DEV__ ? (
-            <View style={styles.demoCard}>
-              <View style={styles.demoHeader}>
-                <Badge label="DEV ONLY" tone="warning" />
-                <Text style={styles.demoTitle}>Quick Demo Login</Text>
-              </View>
-              <Text style={styles.demoHint}>
-                One tap signs in with a seeded account. No typing during the demo.
-              </Text>
-
-              {DEMO_ACCOUNTS.map((account) => {
-                const busy = demoBusy === account.role;
-
-                return (
-                  <Pressable
-                    key={account.role}
-                    accessibilityRole="button"
-                    disabled={demoBusy !== null}
-                    onPress={() => runDemoLogin(account)}
-                    style={({ pressed }) => [
-                      styles.demoRow,
-                      pressed && styles.pressed,
-                      demoBusy !== null && !busy && styles.demoRowDisabled,
-                    ]}
-                  >
-                    <View style={styles.demoIcon}>
-                      {busy ? (
-                        <Ionicons name="sync" size={18} color={colors.primaryDark} />
-                      ) : (
-                        <Ionicons
-                          name={
-                            account.role === 'officer'
-                              ? 'shield-checkmark-outline'
-                              : account.role === 'company'
-                                ? 'business-outline'
-                                : 'person-outline'
-                          }
-                          size={18}
-                          color={colors.primaryDark}
-                        />
-                      )}
-                    </View>
-                    <View style={styles.demoTextBlock}>
-                      <Text style={styles.demoLabel}>{account.label}</Text>
-                      <Text style={styles.demoEmail}>{account.email}</Text>
-                    </View>
-                    <Ionicons name="chevron-forward" size={16} color={colors.textFaint} />
-                  </Pressable>
-                );
-              })}
-            </View>
-          ) : null}
-
-          {__DEV__ ? (
             <Text style={styles.apiHint} selectable>
               API: {API_BASE_URL}
             </Text>
@@ -262,38 +188,6 @@ const styles = StyleSheet.create({
   },
   linkMuted: { fontSize: 13, color: colors.textMuted },
   link: { fontSize: 13, fontWeight: '800', color: colors.primaryDark },
-  demoCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: colors.primary,
-    padding: spacing.lg,
-    gap: spacing.sm,
-  },
-  demoHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  demoTitle: { fontSize: 15, fontWeight: '800', color: colors.text },
-  demoHint: { fontSize: 12, color: colors.textMuted, marginBottom: spacing.xs },
-  demoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    padding: spacing.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.primarySoft,
-  },
-  demoRowDisabled: { opacity: 0.5 },
-  demoIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface,
-  },
-  demoTextBlock: { flex: 1 },
-  demoLabel: { fontSize: 13, fontWeight: '800', color: colors.primaryDark },
-  demoEmail: { fontSize: 11, color: colors.textMuted },
   apiHint: {
     textAlign: 'center',
     fontSize: 10,

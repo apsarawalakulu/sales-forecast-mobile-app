@@ -78,8 +78,8 @@ Allow inbound TCP `8000` in the Windows firewall if the phone cannot connect.
 
 ## Demo accounts
 
-The login screen has a **DEV ONLY Quick Demo Login** card with one-tap buttons for
-all three accounts.
+Enter these accounts manually on the login screen. The app no longer exposes
+one-tap demo login shortcuts.
 
 | Role | Email | Password |
 | --- | --- | --- |

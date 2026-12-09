@@ -203,8 +203,7 @@ keep working.
 > accounts are currently created only this way. Replace the seeder with a real provisioning flow
 > before deploying.
 
-The mobile login screen also shows a **DEV-only Quick Demo Login** card; it is gated behind
-`__DEV__` and does not appear in release builds.
+Use these credentials on the mobile login screen (and the web login form).
 
 ---
 
